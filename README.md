@@ -59,4 +59,4 @@ For a Supabase test project, apply `sql/schema.sql` followed by `sql/rls_policie
 
 The checks run the SQL on PostgreSQL, inspect constraints and policy coverage, and exercise reads and writes as distinct users. The content scan flags common contact and credential patterns. Use the [regression checklist](docs/REGRESSION_CHECKLIST.md) for browser, Stripe test mode, and R2 staging checks.
 
-[Riley Lenahan](https://lenahan.systems) · [GitHub](https://github.com/rillenahan1234)
+[Riley Lenahan](https://rillenahan1234.github.io/lenahan-systems/) · [GitHub](https://github.com/rillenahan1234)

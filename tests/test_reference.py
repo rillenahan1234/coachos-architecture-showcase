@@ -12,29 +12,37 @@ COACH_A, COACH_B, CLIENT_A, CLIENT_B, CLIENT_UNASSIGNED = (UUID(int=n) for n in 
 PROGRAM_A, PROGRAM_B = (UUID(int=n) for n in (11, 12))
 
 
+@pytest.fixture(scope="session")
+def _seeded_db():
+    with (
+        psycopg.connect(os.environ["COACHOS_TEST_DSN"]) as conn,
+        conn.transaction(force_rollback=True),
+    ):
+        apply_reference(conn)
+        for account in (COACH_A, COACH_B, CLIENT_A, CLIENT_B, CLIENT_UNASSIGNED):
+            conn.execute("INSERT INTO auth.users (id) VALUES (%s)", (account,))
+        for coach in (COACH_A, COACH_B):
+            conn.execute("INSERT INTO profiles (id, account_role) VALUES (%s, 'coach')", (coach,))
+        for client, coach in ((CLIENT_A, COACH_A), (CLIENT_B, COACH_B)):
+            conn.execute(
+                "INSERT INTO profiles (id, account_role, coach_id) VALUES (%s, 'client', %s)",
+                (client, coach),
+            )
+        for program, client in ((PROGRAM_A, CLIENT_A), (PROGRAM_B, CLIENT_B)):
+            conn.execute(
+                "INSERT INTO client_programs (id, client_id, title, starts_on) "
+                "VALUES (%s, %s, 'Demo program', '2030-01-07')",
+                (program, client),
+            )
+            insert_checkin(conn, client, program)
+            insert_event(conn, client, f"evt_demo{client.int}")
+        yield conn
+
+
 @pytest.fixture
-def db():
-    with psycopg.connect(os.environ["COACHOS_TEST_DSN"]) as conn:
-        with conn.transaction(force_rollback=True):
-            apply_reference(conn)
-            for account in (COACH_A, COACH_B, CLIENT_A, CLIENT_B, CLIENT_UNASSIGNED):
-                conn.execute("INSERT INTO auth.users (id) VALUES (%s)", (account,))
-            for coach in (COACH_A, COACH_B):
-                conn.execute("INSERT INTO profiles (id, account_role) VALUES (%s, 'coach')", (coach,))
-            for client, coach in ((CLIENT_A, COACH_A), (CLIENT_B, COACH_B)):
-                conn.execute(
-                    "INSERT INTO profiles (id, account_role, coach_id) VALUES (%s, 'client', %s)",
-                    (client, coach),
-                )
-            for program, client in ((PROGRAM_A, CLIENT_A), (PROGRAM_B, CLIENT_B)):
-                conn.execute(
-                    "INSERT INTO client_programs (id, client_id, title, starts_on) "
-                    "VALUES (%s, %s, 'Demo program', '2030-01-07')",
-                    (program, client),
-                )
-                insert_checkin(conn, client, program)
-                insert_event(conn, client, f"evt_demo{client.int}")
-            yield conn
+def db(_seeded_db):
+    with _seeded_db.transaction(force_rollback=True):
+        yield _seeded_db
 
 
 def signed_in_as(db, account):
